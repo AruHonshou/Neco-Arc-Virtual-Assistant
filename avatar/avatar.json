@@ -1,0 +1,32 @@
+{
+  "id": "neco",
+  "nombre": "Neco Arc",
+  "llamada": ["Neco", "Neco Arc"],
+  "modelo": "../assets/modelo.glb",
+  "caracter": "natural, amable y cercano",
+  "apertura": 1.5,
+  "animaciones": {
+    "reposo": "01 Idle",
+    "hablar": "Talk",
+    "bailes": ["05 R U Mine"]
+  },
+  "ausenteSegundos": 120,
+  "gestos": {
+    "feliz": "gesture13",
+    "risa": "gesture11",
+    "emocion": "gesture02",
+    "guino": "gesture07",
+    "travieso": "gesture03",
+    "orgullo": "gesture09",
+    "calma": "gesture08",
+    "carino": "gesture19",
+    "duda": "gesture10",
+    "nervios": "gesture15",
+    "triste": "gesture12",
+    "susto": "gesture04",
+    "sorpresa": "gesture18",
+    "confusion": "gesture14",
+    "enfado": "gesture06",
+    "silbar": "gesture05"
+  }
+}

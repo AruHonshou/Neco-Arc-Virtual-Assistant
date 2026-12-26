@@ -1,0 +1,12 @@
+SONIDOS
+
+Los sonidos del asistente van aquí. Valen .wav, .mp3 y .ogg. Suenan al azar con cualquier
+respuesta, sin repetirse hasta que hayan sonado todos, y a un volumen parejo.
+
+Si quieres uno solo para un gesto, empieza su nombre por ese gesto: risa-1.wav, triste.wav…
+Gestos: feliz, emocion, risa, guino, travieso, orgullo, calma, carino, duda, nervios,
+triste, susto, sorpresa, confusion, enfado, silbar. «despierta» es para cuando oye su nombre.
+
+Además: inicio.wav al abrirse, bienvenida.wav al saludar o cuando vuelves, y adios.wav al cerrarse.
+
+Usa solo grabaciones tuyas o con licencia, sobre todo si publicas el proyecto.

@@ -1,0 +1,5 @@
+SONIDOS DE CHAOS
+
+Pon aquí los suyos (.wav, .mp3 u .ogg) y los usará en lugar de los de Neco Arc.
+Los nombres funcionan igual que en avatar/sonidos: inicio, bienvenida, adios, risa-1…
+Mientras esta carpeta no tenga ninguno, usa los de Neco Arc.

@@ -1,0 +1,21 @@
+node_modules/
+datos/
+modelos/
+/Microsoft/
+*.log
+*.log.*
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+/.claude/
+/.codex/
+avatar/bailes/*
+!avatar/bailes/LEEME.txt
+instalador/
+# Los materiales promocionales se mantienen en el equipo.
+/video/
+/herramientas/video/

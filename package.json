@@ -1,0 +1,80 @@
+{
+  "name": "neco-arc-asistente",
+  "productName": "Neco Arc Asistente Virtual",
+  "version": "1.2.1",
+  "private": true,
+  "description": "Neco Arc Asistente Virtual: asistente de escritorio para Windows con Claude Code, avatar 3D, voz y control del PC",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/ordenes.test.js tests/basico.test.js tests/adaptar.test.mjs tests/boca.test.mjs tests/descarga.test.js tests/voz.test.mjs",
+    "instalador": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "^2.0.4",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "AruHonshou",
+  "build": {
+    "appId": "io.github.aruhonshou.necoarc",
+    "productName": "Neco Arc Asistente Virtual",
+    "asar": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "instalador",
+      "buildResources": "herramientas"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "README.md",
+      "GUIA.md",
+      "CREDITOS.md",
+      "licencias/*.txt",
+      "lib/**/*",
+      "ventana/**/*",
+      "avatar/**/*",
+      "!avatar/bailes/*.{fbx,glb}",
+      "assets/modelo.glb",
+      "assets/chaos.glb",
+      "!node_modules/three/**/*",
+      "node_modules/three/{package.json,LICENSE}",
+      "node_modules/three/build/three.{module,core}.js"
+    ],
+    "win": {
+      "icon": "herramientas/icono.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Neco Arc Asistente Virtual",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Neco-Arc-Asistente-Virtual-Instalador-${version}.${ext}",
+      "installerLanguages": [
+        "es_ES",
+        "en_US"
+      ],
+      "multiLanguageInstaller": true
+    },
+    "extraResources": [
+      {
+        "from": "node_modules/three/examples/jsm",
+        "to": "app/node_modules/three/examples/jsm",
+        "filter": [
+          "loaders/{GLTFLoader,FBXLoader}.js",
+          "utils/{BufferGeometryUtils,SkeletonUtils}.js",
+          "libs/fflate.module.js",
+          "curves/{NURBSCurve,NURBSUtils}.js"
+        ]
+      }
+    ]
+  }
+}

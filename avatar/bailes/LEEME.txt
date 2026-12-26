@@ -1,0 +1,13 @@
+BAILES
+
+1. Entra en mixamo.com, elige un baile y pulsa Download.
+2. Formato: FBX Binary (.fbx). Skin: Without Skin. Frames per Second: 30.
+3. Guarda el archivo .fbx en esta carpeta y vuelve a abrir el asistente.
+4. Escribe «baila». También baila solo cuando llevas un rato sin tocar el PC.
+
+El movimiento se adapta solo a cualquier avatar con esqueleto humano. Si los huesos de tu
+avatar no usan los nombres estándar (hips, spine, leftUpperArm…), indícalos en avatar.json,
+en "huesos": { "hips": "nombre_en_tu_modelo" }.
+
+También valen archivos .glb hechos para el mismo esqueleto que tu avatar.
+Usa solo bailes propios o con licencia, sobre todo si vas a vender el programa.

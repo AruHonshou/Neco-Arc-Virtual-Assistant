@@ -1,0 +1,38 @@
+{
+  "id": "chaos",
+  "nombre": "Chaos",
+  "llamada": ["Chaos", "Keios", "Neco Arc Chaos"],
+  "llamadaExacta": true,
+  "modelo": "../assets/chaos.glb",
+  "caracter": "natural, tranquilo y directo, de pocas palabras",
+  "apertura": 1,
+  "calcomanias": ["Chaos_Gestos"],
+  "corre": { "Chaos_Humo": 0.37 },
+  "animaciones": {
+    "reposo": "IdleAlive",
+    "hablar": "Talk",
+    "gestos": { "saludo": "Wave", "risa": "Laugh", "susto": "Scare", "sorpresa": "Scare", "enfado": "Angry" },
+    "bailes": [{ "modelo": "../assets/modelo.glb", "animacion": "05 R U Mine" }],
+    "descansos": ["Sleep"],
+    "siempre": "^(?:cigarette|smoke|wisp)"
+  },
+  "ausenteSegundos": 120,
+  "gestos": {
+    "feliz": "gesture19",
+    "risa": "gesture11",
+    "emocion": "gesture02",
+    "guino": "gesture03",
+    "travieso": "gesture03",
+    "orgullo": "gesture09",
+    "calma": "gesture08",
+    "carino": "gesture17",
+    "duda": "gesture07",
+    "nervios": "gesture10",
+    "triste": "gesture12",
+    "susto": "gesture16",
+    "sorpresa": "gesture18",
+    "confusion": "gesture14",
+    "enfado": "gesture06",
+    "silbar": "gesture05"
+  }
+}
