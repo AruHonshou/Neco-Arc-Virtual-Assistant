@@ -578,6 +578,20 @@ while ($null -ne ($linea = [Console]::In.ReadLine())) {
             }
             'steam' { [string](Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath }
             'spotify' { Start-Cancion ([string]$q.consulta) }
+            'apps-local' {
+                if (-not (Test-Path Function:\Invoke-AppsLocal)) {
+                    $guion = Join-Path (Split-Path -Parent $env:ASISTENTE_GUION) 'apps-local.ps1'
+                    . ([scriptblock]::Create((Get-Content -LiteralPath $guion -Raw -Encoding UTF8)))
+                }
+                Invoke-AppsLocal $q
+            }
+            'spotify-local' {
+                if (-not (Test-Path Function:\Invoke-SpotifyLocal)) {
+                    $guion = Join-Path (Split-Path -Parent $env:ASISTENTE_GUION) 'spotify-local.ps1'
+                    . ([scriptblock]::Create((Get-Content -LiteralPath $guion -Raw -Encoding UTF8)))
+                }
+                Invoke-SpotifyLocal $q.peticion
+            }
             default { throw 'Acción no admitida.' }
         }
         $salida = @{ id = $id; ok = $true; datos = $r }

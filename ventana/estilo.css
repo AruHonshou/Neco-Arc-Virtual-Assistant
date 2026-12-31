@@ -118,6 +118,25 @@
   --sombra-menu: 0 12px 34px rgb(0 0 0 / .6);
 }
 
+[data-personaje="bubbles"] {
+  --cabecera: #205457;
+  --cabecera-alta: #306c6d;
+  --cabecera-suave: #c5efea;
+  --mio: #205457;
+}
+[data-personaje="destiny"] {
+  --cabecera: #733651;
+  --cabecera-alta: #914969;
+  --cabecera-suave: #ffe0e7;
+  --mio: #733651;
+}
+[data-personaje="evolution"] {
+  --cabecera: #3e455f;
+  --cabecera-alta: #555f80;
+  --cabecera-suave: #e3e6fa;
+  --mio: #3e455f;
+}
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
@@ -163,6 +182,7 @@ header::after { --onda: var(--cabecera); height: 9px; }
 header .redondo { color: #f2f2fb; }
 header .redondo:hover:not(:disabled), header .redondo[aria-expanded="true"], #modo[aria-pressed="true"] { background: var(--cabecera-alta); color: #fff; }
 header .redondo:disabled { opacity: .45; }
+header #salir:hover { background: #be2137; }
 
 /* Carpeta de trabajo, consumo del plan y conversación nueva. */
 #barra { flex: none; display: flex; align-items: center; gap: 6px; padding: 24px 16px 6px; font-size: 14px; border-bottom: 1px solid var(--linea); }
@@ -427,7 +447,22 @@ header { z-index: 2; }
 #modelos small { color: var(--suave); font-size: 13.5px; }
 /* Cada tarjeta enseña los colores que tendrá todo si lo eliges. */
 #ajustes > * { flex: none; }
-#personajes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#motor-detalle { display: block; color: var(--suave); font-size: 14px; line-height: 1.4; margin-top: 8px; }
+#motor .fila label span { padding-block: 10px; }
+[data-local] #formulario { padding-left: 12px; }
+[data-local] #atajos { flex-wrap: nowrap; gap: 5px; }
+[data-local] #atajos button { flex: 1; justify-content: center; gap: 4px; padding: 0 6px; }
+#otra-app { padding: 13px 16px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
+#otra-app small { grid-column: 1 / -1; color: var(--suave); font-size: 13.5px; line-height: 1.45; }
+#otra-app #aviso-app { color: var(--alerta); }
+#apodo-app { min-width: 0; border-radius: 10px; padding: 7px 10px; border: 1px solid var(--linea); background: var(--fondo); color: var(--texto); font: inherit; }
+#apodo-app::placeholder { color: var(--suave); }
+#lista-apps > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; }
+#lista-apps > div + div { border-top: 1px solid var(--linea); }
+#lista-apps span { overflow-wrap: anywhere; }
+#lista-apps button { flex: none; }
+#personajes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.personaje { grid-column: span 3; }
 .personaje { position: relative; display: flex; align-items: center; gap: 12px; height: 92px; padding: 0 16px 0 8px; border-radius: 16px; background: var(--cabecera); color: #fff; cursor: pointer; overflow: hidden; transition: background .12s; }
 .personaje:hover { background: var(--cabecera-alta); }
 .personaje img { align-self: flex-end; width: 84px; height: 84px; object-fit: contain; object-position: 50% 100%; }
@@ -444,11 +479,14 @@ header { z-index: 2; }
 .paso-claude small { display: block; color: var(--suave); font-size: 13.5px; line-height: 1.45; }
 .paso-claude button { flex: none; }
 .paso-claude button:disabled { opacity: .5; }
-[data-modo="chat"] #personajes { grid-template-columns: 1fr 1fr; }
 [data-modo="chat"] .personaje { padding-right: 8px; gap: 6px; height: 84px; }
 [data-modo="chat"] .personaje img { width: 66px; height: 74px; }
 [data-modo="chat"] .personaje b { font-size: 15.5px; }
 [data-modo="chat"] .personaje .icono { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; }
+#personajes .silencioso { grid-column: span 2; flex-direction: column; justify-content: flex-end; gap: 3px; padding: 8px 4px 10px; height: auto; text-align: center; }
+#personajes .silencioso img { align-self: center; width: 76px; height: 76px; }
+#personajes .silencioso small { margin-top: 0; }
+#personajes .silencioso .icono { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 .fila legend { grid-column: 1 / -1; }
@@ -469,6 +507,7 @@ header { z-index: 2; }
 .interruptor input:checked { background: var(--oro); }
 .interruptor input:checked::before { transform: translateX(18px); }
 .interruptor input:disabled { opacity: .5; }
+.interruptor:has(input:disabled), .interruptor input:disabled { cursor: default; }
 
 /* ---------- Bienvenida y descarga de la voz ---------- */
 #intro h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
@@ -483,6 +522,7 @@ header { z-index: 2; }
 #ajustes.primera { padding-bottom: 0; }
 #ajustes.primera > * { order: 3; }
 #ajustes.primera > #intro { order: 0; }
+#ajustes.primera > #motor { order: 1; }
 #ajustes.primera > #cuenta-claude { order: 1; }
 #ajustes.primera > .dos { order: 2; }
 #ajustes.primera > #voz { order: 2; }

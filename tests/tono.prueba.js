@@ -2,7 +2,7 @@
 // Gasta un poco de tu plan de Claude. Uso: node tests/tono.prueba.js [sonnet|opus|haiku]
 'use strict';
 const { crearCerebro } = require('../lib/cerebro');
-const PERSONAJES = [require('../avatar/avatar.json'), require('../avatar/chaos.json')];
+const { PERSONAJES } = require('../lib/personajes');
 const MODELO = process.argv[2] || 'sonnet';
 const DE_GATO = /\bn+y+a+[nh]*\b|\bmi+a+u+|\bmeo+w|\bpurr|ronrone|gat(?:o|a|os|as|it[oa]s?|un[oa]s?)\b|felin|bigotes|zarp|garras?\b|patitas?|pelaje|\bcats?\b|kitty|\bpaws?\b|[🐱😺😸😹😻😼😽🐾🐈]|=\^/iu;
 const FRASES = ['me amas neco arc? :,v', 'hola neco, ¿cómo estás?', 'jajaja eres muy linda', 'gracias, sos la mejor', '¿quién eres?', 'estoy triste hoy', 'do you love me?', 'cuéntame un chiste corto', 'nya nya', 'abre steam porfa'];

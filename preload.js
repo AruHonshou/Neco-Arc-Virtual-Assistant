@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('asistente', {
   inicio: () => ipcRenderer.invoke('inicio'),
+  sinIA: (local) => ipcRenderer.invoke('sin-ia', local),
+  appsPropias: (accion, nombre) => ipcRenderer.invoke('apps-propias', accion, nombre),
   nueva: () => ipcRenderer.invoke('nueva'),
   orden: (texto, archivos, porVoz) => ipcRenderer.invoke('orden', texto, archivos, porVoz === true),
   volver: (id, archivos) => ipcRenderer.invoke('volver', id, archivos),
@@ -23,6 +25,7 @@ contextBridge.exposeInMainWorld('asistente', {
   rutaDe: (archivo) => webUtils.getPathForFile(archivo),
   decidir: (que) => ipcRenderer.send('decidir', que),
   parar: () => ipcRenderer.send('parar'),
+  salir: () => ipcRenderer.send('salir'),
   alAviso: (f) => { ipcRenderer.on('aviso', (_e, m) => f(m)); },
   modelo: (id) => ipcRenderer.invoke('modelo', id),
   claude: (que) => ipcRenderer.invoke('claude', que),

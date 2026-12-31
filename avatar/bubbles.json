@@ -1,0 +1,14 @@
+{
+  "id": "bubbles",
+  "nombre": "Bubbles",
+  "llamada": ["Bubbles", "Neco Arc Bubbles"],
+  "llamadaExacta": true,
+  "modelo": "../assets/bubbles.glb",
+  "sonidos": false,
+  "caracter": "natural, amable y cercano",
+  "animaciones": {
+    "reposo": "01 Idle",
+    "hablar": "Talk",
+    "bailes": ["05 R U Mine", "Baile adicional"]
+  }
+}

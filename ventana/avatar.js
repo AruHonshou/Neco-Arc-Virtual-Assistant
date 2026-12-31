@@ -42,7 +42,7 @@ export function crearAvatar({ lienzo, avatar, bailes, alClic, alRetrato }) {
   }
 
   // ---------- Gestos: usa las expresiones que ya trae el modelo ----------
-  const CARA = /^(?:gesture|talk)\d+$|^(?:blink|look)[A-Z]?|^(?:aa|ih|ou|ee|oh|happy|angry|sad|relaxed|surprised)$/;
+  const CARA = /^(?:gesture|talk|close)\d+$|^(?:blink|look)[A-Z]?|^(?:aa|ih|ou|ee|oh|happy|angry|sad|relaxed|surprised)$/;
   const caras = []; // { valores, indices } de cada malla con expresiones.
   let gesto = null;
   let hastaGesto = 0;
@@ -177,6 +177,7 @@ export function crearAvatar({ lienzo, avatar, bailes, alClic, alRetrato }) {
   async function cargarModelo(nuevo, susBailes, antes) {
     const mio = ++turno;
     const { scene, animations } = await new GLTFLoader().loadAsync((nuevo || avatar).modelo);
+    if (mio !== turno) { desechar(scene); return false; }
     await antes?.();
     if (mio !== turno) { desechar(scene); return false; }
     quitarModelo();
@@ -241,7 +242,9 @@ export function crearAvatar({ lienzo, avatar, bailes, alClic, alRetrato }) {
     if (!hueso) return;
     const base = hueso.getWorldPosition(new THREE.Vector3());
     const alto = caja.max.y - base.y;
-    cara = { centro: new THREE.Vector3(base.x, base.y + alto * 0.43, base.z), alto: alto * 1.2, frente: caja.max.z };
+    // Se puede dejar más sitio a un lado para los accesorios de la cabeza.
+    const { margen = 1.2, desplazamiento = 0 } = avatar.retrato || {};
+    cara = { centro: new THREE.Vector3(base.x + alto * desplazamiento, base.y + alto * 0.43, base.z), alto: alto * margen, frente: caja.max.z };
   }
   function fotografiar(nombre) {
     const gestoAntes = [gesto, hastaGesto];

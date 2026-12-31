@@ -14,6 +14,12 @@ export function crearSonidos({ propios = [], gestos = [], activos = true, alSona
   }
   let contexto = null;
   let sonando = null;
+  let sesion = 0;
+  function detener() {
+    sesion++; // También invalida los audios que aún se estén cargando.
+    sonando?.stop();
+    sonando = null;
+  }
   const cargados = new Map();
   const barajas = new Map();
   const de = (gesto) => propios.filter((f) => f.nombre.toLowerCase().startsWith(gesto)).map((f) => f.url);
@@ -56,22 +62,24 @@ export function crearSonidos({ propios = [], gestos = [], activos = true, alSona
   return {
     // Los sonidos de otro personaje.
     usar(nuevos) {
+      detener();
       propios = nuevos;
       barajas.clear();
       repartir();
     },
     activar(si) {
       activos = si;
-      if (!si) sonando?.stop();
+      if (!si) detener();
     },
     async sonar(gesto) {
       if (!activos) return null;
       const ruta = siguiente(gesto);
       if (!ruta) return null;
+      const turno = sesion;
       contexto ||= new AudioContext();
       if (!cargados.has(ruta)) cargados.set(ruta, cargar(ruta).catch((e) => { console.error(`[sonido] ${e.message}`); return null; }));
       const listo = await cargados.get(ruta);
-      if (!listo || !activos) return null;
+      if (!listo || !activos || turno !== sesion) return null;
       sonando?.stop();
       const fuente = contexto.createBufferSource();
       const nivel = contexto.createGain();

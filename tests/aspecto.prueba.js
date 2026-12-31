@@ -1,5 +1,5 @@
 // Fotografía cada pantalla con datos de ejemplo, en claro y oscuro. No usa la IA ni gasta plan.
-// Uso: electron tests/aspecto.prueba.js <carpeta de salida> [oscuro|claro] [neco|chaos]
+// Uso: electron tests/aspecto.prueba.js <carpeta de salida> [oscuro|claro] [neco|chaos|bubbles|destiny|evolution]
 'use strict';
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');

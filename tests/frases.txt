@@ -1,0 +1,19 @@
+abrir | Neko abre la calculadora.
+cerrar | Neko cierra la calculadora.
+abrir | Не куарк, abre Brave
+abrir | І Куарк, abre brepe
+cerrar | Neco, cierra break
+abrir | Neco, abre br
+buscar | Neco, busca la canción Tosk de Fleetwood Mac
+reproducir | Neco, abre Spotify y pon la canción Tusk de Fleetwood Mac
+pausar | Neco, pon, den pausa a la música.
+estado | Neiko, que canción está sonando.
+estado | Ineco, ¿qué canción está sonando?
+estado | Gneco, que canción está sonando.
+estado | Nico, what is playing?
+siguiente | Neco, cambia de canción
+anterior | Neco, pon la anterior
+volumen | Neco, baja el volumen de Spotify al noventa y cinco por ciento
+aleatorio | Neco, activa el modo aleatorio
+repetir | Neco, repite esta canción
+salir | Neco, ciérrate

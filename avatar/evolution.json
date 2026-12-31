@@ -1,0 +1,15 @@
+{
+  "id": "evolution",
+  "nombre": "Evolution",
+  "llamada": ["Evolution", "Evolución", "Neco Arc Evolution"],
+  "llamadaExacta": true,
+  "modelo": "../assets/evolution.glb",
+  "retrato": { "margen": 1.4, "desplazamiento": 0.09 },
+  "sonidos": false,
+  "caracter": "natural, amable y cercano",
+  "animaciones": {
+    "reposo": "01 Idle",
+    "hablar": "Talk",
+    "bailes": ["05 R U Mine", "Baile adicional"]
+  }
+}

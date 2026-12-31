@@ -1,0 +1,14 @@
+{
+  "id": "destiny",
+  "nombre": "Destiny",
+  "llamada": ["Destiny", "Neco Arc Destiny"],
+  "llamadaExacta": true,
+  "modelo": "../assets/destiny.glb",
+  "sonidos": false,
+  "caracter": "natural, amable y cercano",
+  "animaciones": {
+    "reposo": "01 Idle",
+    "hablar": "Talk",
+    "bailes": ["05 R U Mine", "Baile adicional"]
+  }
+}

@@ -13,6 +13,10 @@ const mensajes = $('mensajes');
 const entrada = $('texto');
 
 const inicio = await window.asistente.inicio();
+const local = inicio.sinIA;
+const cambioDeModo = inicio.cambioDeModo;
+document.body.toggleAttribute('data-local', local);
+const pistaEntrada = () => t(local ? 'pideLocal' : agente ? 'pideAgente' : 'pide');
 ponerIdioma(inicio.idioma);
 let modelo = inicio.modelo;
 let agente = inicio.agente;
@@ -93,14 +97,15 @@ const decir = (texto, clase = '', gesto = '') => (clase === 'mio' ? agregar(crea
 function bienvenida() {
   mensajes.replaceChildren();
   const caja = crear('div', 'ideas');
-  t(agente ? 'ideasAgente' : 'ideas').forEach((idea, i) => {
+  t(local ? 'ideasLocal' : agente ? 'ideasAgente' : 'ideas').forEach((idea, i) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.append(icono((agente ? ['buscar', 'nota', 'ventana', 'carpeta'] : ['musica', 'abrir', 'reloj', 'rutina'])[i]), idea);
+    const dibujos = local ? ['abrir', 'musica', 'seguir', 'musica'] : agente ? ['buscar', 'nota', 'ventana', 'carpeta'] : ['musica', 'abrir', 'reloj', 'rutina'];
+    b.append(icono(dibujos[i]), idea);
     b.addEventListener('click', () => mandar(idea));
     caja.append(b);
   });
-  globo('guino', crear('div', 'habla', t(agente ? 'holaAgente' : 'hola')), caja);
+  globo('guino', crear('div', 'habla', t(local ? 'holaLocal' : agente ? 'holaAgente' : 'hola')), caja);
 }
 let empezado = false;
 
@@ -138,7 +143,7 @@ const llamada = () => inicio.avatar.llamada?.[0] || inicio.avatar.nombre;
 function pintarEstado() {
   const estado = oyendo === 'escuchando' ? 'escuchando' : enCurso ? 'pensando' : 'listo';
   $('estado').dataset.estado = estado;
-  $('estado-texto').textContent = { escuchando: t(oyendoVoz ? 'escuchando' : 'hablaAhora'), pensando: avance || t('pensando'), listo: oyendo === 'atento' ? t('atento', llamada()) : t('listo') }[estado];
+  $('estado-texto').textContent = { escuchando: t(oyendoVoz ? 'escuchando' : 'hablaAhora'), pensando: avance || t('pensando'), listo: oyendo === 'atento' ? t('atento', llamada()) : t(local ? 'listoLocal' : 'listo') }[estado];
   $('parar').hidden = !enCurso;
   $('enviar').hidden = !entrada.value.trim() && !adjuntos.length;
 }
@@ -203,7 +208,7 @@ const SALUDO = /^\W*(?:hola|buenas|buenos d[ií]as|hello|hi|hey|good (?:morning|
 // Se puede mandar otra orden sin esperar a que termine la anterior.
 async function mandar(texto, archivos = [], porVoz = false) {
   if (!texto.trim() && !archivos.length) return;
-  if (primeraVez || !inicio.hayClaude || (claude && !claudeListo())) {
+  if (primeraVez || (!local && (!inicio.hayClaude || (claude && !claudeListo())))) {
     abrirChat(false);
     if ($('ajustes').hidden) abrirAjustes(true);
     return;
@@ -406,16 +411,18 @@ function pintarAdjuntos() {
 const adjuntar = (rutas) => { adjuntos = [...new Set([...adjuntos, ...rutas.filter(Boolean)])].slice(0, 20); pintarAdjuntos(); entrada.focus(); };
 $('adjuntar').addEventListener('click', async () => adjuntar(await window.asistente.elegirArchivos()));
 let encima = 0;
-chat.addEventListener('dragenter', (e) => { e.preventDefault(); encima++; chat.classList.add('soltar'); });
+chat.addEventListener('dragenter', (e) => { e.preventDefault(); if (!local) { encima++; chat.classList.add('soltar'); } });
 chat.addEventListener('dragleave', () => { if (--encima <= 0) { encima = 0; chat.classList.remove('soltar'); } });
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => {
   e.preventDefault();
+  if (local) return;
   encima = 0;
   chat.classList.remove('soltar');
   adjuntar([...e.dataTransfer.files].map((f) => window.asistente.rutaDe(f)));
 });
 entrada.addEventListener('paste', async (e) => {
+  if (local) return;
   const imagen = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
   if (!imagen) return;
   e.preventDefault();
@@ -426,6 +433,7 @@ entrada.addEventListener('paste', async (e) => {
 let carpeta = inicio.carpeta;
 function pintarModo() {
   document.body.dataset.modo = agente ? 'agente' : 'chat';
+  $('modo').hidden = $('adjuntar').hidden = local;
   $('modo').setAttribute('aria-pressed', String(agente));
   $('modo').title = t(!inicio.hayClaude ? 'modoFalta' : agente ? 'modoSalir' : 'modo');
   $('modo').setAttribute('aria-label', $('modo').title);
@@ -439,7 +447,7 @@ function pintarModo() {
   $('adjuntar').title = t('adjuntar');
   $('adjuntar').setAttribute('aria-label', t('adjuntar'));
   chat.dataset.soltar = t('soltar');
-  entrada.placeholder = t(agente ? 'pideAgente' : 'pide');
+  entrada.placeholder = pistaEntrada();
 }
 $('modo').addEventListener('click', async () => {
   if (primeraVez || !inicio.hayClaude || (claude && !claudeListo())) { abrirAjustes(true); return; }
@@ -550,7 +558,7 @@ const voz = crearVoz({
     $('hablar').classList.toggle('activo', escuchando);
     $('hablar').setAttribute('aria-pressed', String(escuchando));
     // Lo que se va entendiendo se ve mientras hablas.
-    entrada.placeholder = escuchando ? dicho || t(hablando ? 'escuchando' : 'hablaAhora') : t(agente ? 'pideAgente' : 'pide');
+    entrada.placeholder = escuchando ? dicho || t(hablando ? 'escuchando' : 'hablaAhora') : pistaEntrada();
     pintarEstado();
     if (escuchando) {
       if (cambia) poner('emocion', 20);
@@ -580,7 +588,7 @@ function pintarDescarga() {
   $('voz').hidden = bajada.estado === 'lista' && !bajada.reciente;
   $('t-voz').textContent = t('voz');
   $('voz-detalle').textContent = {
-    falta: t('vozFalta', inicio.megas), bajando: t('vozBajando', Math.round((bajada.parte || 0) * 100)), preparando: t('vozPreparando'), lista: t('vozLista'), error: t('vozError', bajada.error),
+    falta: t(local ? 'vozLocal' : 'vozFalta', inicio.megas), bajando: t('vozBajando', Math.round((bajada.parte || 0) * 100)), preparando: t('vozPreparando'), lista: t('vozLista'), error: t('vozError', bajada.error),
   }[bajada.estado];
   $('voz-bajar').textContent = t(enMarcha ? 'vozCancelar' : 'vozBajar');
   $('voz-bajar').hidden = bajada.estado === 'lista' || bajada.estado === 'preparando';
@@ -607,12 +615,14 @@ $('voz-bajar').addEventListener('click', async () => {
 // Cambia el modelo, los colores, los sonidos y el nombre, sin tocar la conversación.
 async function ponerPersonaje(datos) {
   const escena = $('escena');
+  sonidos.usar([]);
+  personaje.boca.callar();
   const puesto = await personaje.cargar(datos.avatar, datos.bailes, async () => {
     escena.classList.add('cambiando');
     await new Promise((r) => setTimeout(r, 170));
-    inicio.avatar = datos.avatar;
   });
   if (!puesto) return false;
+  inicio.avatar = datos.avatar;
   document.documentElement.dataset.personaje = datos.avatar.id;
   sonidos.usar(datos.sonidosPropios);
   poner('normal');
@@ -621,9 +631,10 @@ async function ponerPersonaje(datos) {
   return true;
 }
 function pintarPersonajes() {
-  $('personajes').replaceChildren(...inicio.personajes.map(({ id, nombre, llamar }) => {
+  $('personajes').replaceChildren(...inicio.personajes.map(({ id, nombre, llamar, sonidos }) => {
     const fila = crear('label', 'personaje');
     fila.dataset.personaje = id;
+    fila.classList.toggle('silencioso', sonidos === false);
     const radio = document.createElement('input');
     radio.type = 'radio';
     radio.name = 'personaje';
@@ -638,13 +649,60 @@ function pintarPersonajes() {
     foto.alt = '';
     foto.src = retratoFijo(id);
     const texto = crear('span', '');
-    texto.append(crear('b', '', nombre), crear('small', '', t('llamalo', llamar || nombre)));
+    texto.append(crear('b', '', nombre), crear('small', '', sonidos === false ? t('sinSonido') : t('llamalo', llamar || nombre)));
     fila.append(radio, foto, texto, icono('hecho'));
     return fila;
   }));
 }
 
 // ---------- Ajustes ----------
+function pintarApps() {
+  if (!local) return;
+  $('mis-apps').hidden = false;
+  $('t-mis-apps').textContent = t('misApps');
+  $('t-app-detalle').textContent = t('appDetalle');
+  $('apodo-app').placeholder = t('nombreApp');
+  $('apodo-app').setAttribute('aria-label', t('nombreApp'));
+  $('buscar-app').textContent = t('elegirApp');
+  $('aviso-app').textContent = t('avisoApp');
+  $('lista-apps').hidden = !inicio.appsPropias.length;
+  $('lista-apps').replaceChildren(...inicio.appsPropias.map(nombre => {
+    const fila = crear('div', '');
+    const quitar = crear('button', 'secundario', t('quitarApp'));
+    quitar.type = 'button';
+    quitar.setAttribute('aria-label', t('quitarApp') + ' ' + nombre);
+    quitar.addEventListener('click', () => cambiarApps('quitar', nombre));
+    fila.append(crear('span', '', nombre), quitar);
+    return fila;
+  }));
+}
+async function cambiarApps(accion, nombre) {
+  $('mis-apps').disabled = true;
+  const lista = await window.asistente.appsPropias(accion, nombre).catch(() => null);
+  $('mis-apps').disabled = false;
+  $('aviso-app').hidden = lista !== null;
+  if (!Array.isArray(lista)) return;
+  inicio.appsPropias = lista;
+  $('apodo-app').value = '';
+  pintarApps();
+}
+$('otra-app').addEventListener('submit', e => {
+  e.preventDefault();
+  if (local) cambiarApps('agregar', $('apodo-app').value);
+});
+const motorActivo = local ? 'local' : 'claude';
+for (const radio of document.querySelectorAll('[name=motor]')) {
+  radio.checked = radio.value === motorActivo;
+  radio.addEventListener('change', async () => {
+    $('motor').disabled = true;
+    if (!await window.asistente.sinIA(radio.value === 'local').catch(() => false)) {
+      $('motor').disabled = false;
+      document.querySelector(`[name=motor][value=${motorActivo}]`).checked = true;
+      $('motor-detalle').textContent = t('cambioOcupado');
+      return;
+    }
+  });
+}
 // La cuenta se gestiona en Claude Code. El chat y el modo agente usan la misma sesión.
 let claude = null;
 let relojClaude = null;
@@ -692,6 +750,8 @@ function estadoCuenta() {
   return pasoClaude([plan ? t('claudeListo', plan) : t('claudeConectado'), t('claudePrivado')]);
 }
 function pintarModelos() {
+  $('cuenta-claude').hidden = $('permiso-total').closest('label').hidden = local;
+  if (local) { $('empezar').disabled = false; return; }
   $('claude').replaceChildren(estadoCuenta());
   $('empezar').disabled = !claudeListo();
   $('modelos').hidden = !claudeListo();
@@ -720,15 +780,24 @@ function traducir(id) {
   const nombre = inicio.avatar.nombre;
   $('nombre').textContent = nombre;
   pintarModo();
-  entrada.setAttribute('aria-label', t('pide'));
+  entrada.setAttribute('aria-label', local ? t('pideLocal') : t('pide'));
+  $('t-motor').textContent = t('motor');
+  $('t-local').textContent = t('local');
+  $('t-con-claude').textContent = t('conClaude');
+  $('motor-detalle').textContent = t(local ? 'detalleLocal' : 'detalleClaude');
+  pintarApps();
   for (const [e, clave] of [['si', 'si'], ['no', 'no'], ['todo', 'todo'], ['t-personaje', 'personaje'], ['t-cuenta-claude', 'cuentaClaude'], ['t-idioma', 'idioma'], ['t-manos', 'manos'], ['t-tema', 'tema'], ['t-claro', 'claro'], ['t-oscuro', 'oscuro'],
-    ['t-total', 'total'], ['t-total-detalle', 'totalDetalle'], ['t-sonidos', 'sonidos'], ['t-sonidos-detalle', 'sonidosDetalle'], ['t-arranque', 'arranque'], ['t-arranque-detalle', 'arranqueDetalle']]) $(e).textContent = t(clave);
-  $('t-manos-detalle').textContent = t('manosDetalle', llamada());
+    ['t-total', 'total'], ['t-total-detalle', 'totalDetalle'], ['t-sonidos', 'sonidos'], ['t-arranque', 'arranque'], ['t-arranque-detalle', 'arranqueDetalle']]) $(e).textContent = t(clave);
+  const sinSonidos = inicio.avatar.sonidos === false;
+  $('sonidos').disabled = sinSonidos;
+  $('sonidos').checked = !sinSonidos && inicio.sonidos;
+  $('t-sonidos-detalle').textContent = sinSonidos ? t('sinSonidosDetalle', nombre) : t('sonidosDetalle');
+  $('t-manos-detalle').textContent = t(local ? 'manosLocal' : 'manosDetalle', llamada());
   $('t-intro').textContent = t('intro', nombre);
-  $('t-intro-detalle').textContent = t('introDetalle');
+  $('t-intro-detalle').textContent = t(local ? 'holaLocal' : 'introDetalle');
   $('empezar').textContent = t('empezar');
   pintarDescarga();
-  for (const [e, texto] of [['enviar', t('enviar')], ['hablar', inicio.oido === 'falta' ? t('faltaVoz') : t('hablar')], ['cerrar-chat', t('cerrar')], ['ajustes-boton', t('ajustes')], ['parar', `${t('parar')}${inicio.atajoParar ? ` (${inicio.atajoParar})` : ''}`]]) {
+  for (const [e, texto] of [['enviar', t('enviar')], ['hablar', inicio.oido === 'falta' ? t('faltaVoz') : t('hablar')], ['cerrar-chat', t('cerrar')], ['salir', t('salir')], ['ajustes-boton', t('ajustes')], ['parar', `${t('parar')}${inicio.atajoParar ? ` (${inicio.atajoParar})` : ''}`]]) {
     $(e).title = texto;
     $(e).setAttribute('aria-label', texto);
   }
@@ -745,7 +814,8 @@ for (const r of document.querySelectorAll('[name="idioma"]')) r.addEventListener
 
 // Primero lo que le has enseñado tú; después, lo de siempre.
 function pintarAtajos() {
-  $('atajos').replaceChildren(...[...rutinas.map((n) => ['rutina', n, n]), ...t('atajos')].map(([dibujo, nombre, orden]) => {
+  const atajos = local ? t('atajosLocal') : [...rutinas.map((n) => ['rutina', n, n]), ...t('atajos')];
+  $('atajos').replaceChildren(...atajos.map(([dibujo, nombre, orden]) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.append(icono(dibujo), nombre);
@@ -763,8 +833,8 @@ for (const radio of document.querySelectorAll('[name="tema"]')) {
 }
 $('permiso-total').checked = inicio.permisoTotal;
 $('permiso-total').addEventListener('change', (e) => window.asistente.preferencia('permisoTotal', e.target.checked));
-$('sonidos').checked = inicio.sonidos;
 $('sonidos').addEventListener('change', (e) => {
+  inicio.sonidos = e.target.checked;
   sonidos.activar(e.target.checked);
   window.asistente.preferencia('sonidos', e.target.checked);
   sonidos.sonar('feliz');
@@ -773,7 +843,7 @@ $('arranque').checked = inicio.arranque;
 $('arranque').addEventListener('change', (e) => window.asistente.preferencia('arranque', e.target.checked));
 
 $('empezar').addEventListener('click', () => {
-  if (!primeraVez || !claudeListo()) return;
+  if (!primeraVez || (!local && !claudeListo())) return;
   primeraVez = false;
   window.asistente.preferencia('bienvenida', true);
   abrirAjustes(false);
@@ -788,11 +858,12 @@ function abrirAjustes(si) {
   $('ajustes').classList.toggle('primera', primeraVez);
   $('ajustes').hidden = !si;
   $('ajustes-boton').setAttribute('aria-expanded', String(si));
-  if (si && !chat.hidden) mirarClaude();
+  if (si && !chat.hidden && !local) mirarClaude();
   else { clearTimeout(relojClaude); revisionClaude++; }
 }
 $('ajustes-boton').addEventListener('click', () => abrirAjustes($('ajustes').hidden));
 $('cerrar-chat').addEventListener('click', ocultarChat);
+$('salir').addEventListener('click', () => window.asistente.salir());
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if ($('ajustes').hidden || primeraVez) ocultarChat();
@@ -802,8 +873,9 @@ window.asistente.alAbrirChat(() => abrirChat());
 
 traducir(inicio.idioma);
 if (agente && inicio.conversacion.length) cargarConversacion(inicio.conversacion);
-if (inicio.abrir || primeraVez) abrirChat(false);
-personaje.cargar().then(() => sonidos.sonar('inicio')).catch((e) => {
+if (inicio.abrir || primeraVez || cambioDeModo) abrirChat(false);
+if (cambioDeModo) abrirAjustes(true);
+personaje.cargar().then((puesto) => puesto && !cambioDeModo && sonidos.sonar('inicio')).catch((e) => {
   console.error(e);
   abrirChat();
   decir(t('falloModelo', e.message), 'error');

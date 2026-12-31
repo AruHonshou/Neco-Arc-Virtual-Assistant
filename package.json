@@ -1,13 +1,13 @@
 {
   "name": "neco-arc-asistente",
   "productName": "Neco Arc Asistente Virtual",
-  "version": "1.2.1",
+  "version": "1.4.1",
   "private": true,
   "description": "Neco Arc Asistente Virtual: asistente de escritorio para Windows con Claude Code, avatar 3D, voz y control del PC",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/ordenes.test.js tests/basico.test.js tests/adaptar.test.mjs tests/boca.test.mjs tests/descarga.test.js tests/voz.test.mjs",
+    "test": "node --test tests/ordenes.test.js tests/basico.test.js tests/adaptar.test.mjs tests/boca.test.mjs tests/descarga.test.js tests/voz.test.mjs tests/personajes.test.mjs tests/apps-local.test.js tests/ordenes-local.test.js tests/asistente-local.test.js",
     "instalador": "electron-builder --win nsis --x64"
   },
   "dependencies": {
@@ -42,6 +42,9 @@
       "!avatar/bailes/*.{fbx,glb}",
       "assets/modelo.glb",
       "assets/chaos.glb",
+      "assets/bubbles.glb",
+      "assets/destiny.glb",
+      "assets/evolution.glb",
       "!node_modules/three/**/*",
       "node_modules/three/{package.json,LICENSE}",
       "node_modules/three/build/three.{module,core}.js"

@@ -13,7 +13,7 @@ const { crearMemoria } = require('./lib/memoria');
 const { lanzar } = require('./lib/lanzador');
 const { descargarVoz, MEGAS } = require('./lib/descarga');
 const { hayClaude, alCerrar, estadoClaude, prepararClaude } = require('./lib/claude');
-const { leerPersonajes } = require('./lib/personajes');
+const { PERSONAJES } = require('./lib/personajes');
 const { listarJuegos } = require('./lib/juegos');
 
 let ANCHO = 800;       // El avatar a un lado y el chat al otro; más en modo agente.
@@ -30,8 +30,12 @@ if (process.env.ASISTENTE_DATOS || !app.isPackaged) app.setPath('userData', proc
 app.setAppUserModelId('io.github.aruhonshou.necoarc');
 const AJUSTES = path.join(app.getPath('userData'), 'posicion.json');
 const MODELOS_VOZ = app.isPackaged ? path.join(app.getPath('userData'), 'modelos') : path.join(__dirname, 'modelos');
-const PERSONAJES = leerPersonajes(path.join(__dirname, 'avatar'));
-const avatar = { ...PERSONAJES[0] }; // El que está ahora. Al cambiar se rellena con el otro.
+const memoria = crearMemoria(path.join(app.getPath('userData'), 'memoria.json'));
+let sinIA = memoria.ajuste('sinIA') === true;
+let cambiandoModo = false;
+let tareasActivas = 0;
+let ordenesActivas = 0;
+const avatar = { ...(PERSONAJES.find((p) => p.id === memoria.ajuste('personaje')) || PERSONAJES[0]) };
 const REGISTRO = path.join(app.getPath('userData'), 'registro.log');
 // Bailes y sonidos: los que vienen con el programa y los que añada el usuario, que
 // instalado van en su carpeta de datos para que no se pierdan al actualizar.
@@ -43,13 +47,14 @@ function deCarpetas(carpetas, extensiones) {
   return carpetas.flatMap((c) => (fs.existsSync(c) ? fs.readdirSync(c).filter((n) => extensiones.test(n)).map((n) => ({ nombre: n, url: pathToFileURL(path.join(c, n)).href })) : []));
 }
 
-// Cada personaje puede traer sus sonidos; si no, usa los de siempre.
+// Un personaje sin sonido tampoco usa los audios que se añadan a mano.
 function sonidosDelPersonaje() {
+  if (avatar.sonidos === false) return [];
   const audio = /\.(?:wav|mp3|ogg)$/i;
   const suyos = deCarpetas([path.join(__dirname, 'avatar', avatar.id, 'sonidos'), ...(app.isPackaged ? [path.join(app.getPath('userData'), avatar.id, 'sonidos')] : [])], audio);
-  return suyos.length ? suyos : extras('sonidos', audio);
+  return suyos.length || avatar.id !== PERSONAJES[0].id ? suyos : extras('sonidos', audio);
 }
-const datosPersonaje = () => ({ avatar, bailes: extras('bailes', /\.(?:glb|fbx)$/i), sonidosPropios: sonidosDelPersonaje() });
+const datosPersonaje = () => ({ avatar: { ...avatar }, bailes: extras('bailes', /\.(?:glb|fbx)$/i), sonidosPropios: sonidosDelPersonaje() });
 function cambiarPersonaje(id) {
   const elegido = PERSONAJES.find((p) => p.id === id);
   const decir = (texto, mas = {}) => ({ habla: texto, texto, pasos: [], ...mas });
@@ -58,6 +63,7 @@ function cambiarPersonaje(id) {
   if (asistente.ocupado()) return decir(asistente.texto('personajeOcupado'), { gesto: 'duda' });
   for (const k of Object.keys(avatar)) delete avatar[k];
   Object.assign(avatar, elegido);
+  memoria.ajustar('personaje', avatar.id);
   asistente.calentar();
   ponerMenu();
   return decir(asistente.texto('personaje', { x: avatar.nombre }), { personaje: datosPersonaje() });
@@ -72,7 +78,6 @@ function registrar(dato) {
     fs.appendFileSync(REGISTRO, `${new Date().toLocaleString('es')} | ${dato.que}${dato.respuesta ? ` (${dato.respuesta})` : ''} | ${dato.herramienta} | ${datos}\n`);
   } catch (e) { console.error('[registro]', e.message); }
 }
-const memoria = crearMemoria(path.join(app.getPath('userData'), 'memoria.json'));
 if (!memoria.ajuste('idioma')) memoria.ajustar('idioma', app.getPreferredSystemLanguages()[0]?.startsWith('es') || app.getPreferredSystemLanguages().some((i) => i.startsWith('es')) ? 'es' : 'en');
 
 const ultimo = { comandos: null, uso: null };
@@ -81,7 +86,7 @@ const contar = (tipo, datos) => ventana?.webContents.send('aviso', { tipo, ...da
 
 const cerebro = crearCerebro(avatar, {
   inicial: memoria.ajuste('modelo'),
-  modoAgente: memoria.ajuste('agente') === true,
+  modoAgente: !sinIA && memoria.ajuste('agente') === true,
   esfuerzo: memoria.ajuste('esfuerzo'),
   carpeta: () => carpetaDeTrabajo(),
   // Cada carpeta de trabajo tiene su conversación, como en Claude Code.
@@ -92,12 +97,13 @@ const cerebro = crearCerebro(avatar, {
   modo: (plan) => contar('modo', { plan }),
   comandos: (x) => contar('comandos', ultimo.comandos = { ...ultimo.comandos, ...x }),
   uso: (x) => contar('uso', ultimo.uso = x),
-  tareas: (lista) => contar('tareas', { lista }),
+  tareas: (lista) => { tareasActivas = lista.length; contar('tareas', { lista }); },
   agente: (x) => contar('agente', x),
   agentePaso: (x) => contar('agente-paso', x),
   agenteFin: (x) => contar('agente-fin', x),
   ocupado: (si) => contar('ocupado', { si }),
   espontaneo: async (plan) => {
+    if (sinIA) return;
     const r = preparar(await asistente.espontaneo(plan));
     anotarConversacion(paraGuardar(r));
     contar('espontaneo', { r });
@@ -129,12 +135,14 @@ const CARPETAS = Object.fromEntries(['downloads', 'desktop', 'documents', 'pictu
   try { return [c, app.getPath(c)]; } catch { return [c, path.join(os.homedir(), c[0].toUpperCase() + c.slice(1))]; }
 }));
 
-const asistente = crearAsistente({
+const sistema = {
   get nombre() { return avatar.nombre; },
   personaje: cambiarPersonaje,
   juegos: async () => listarJuegos(await windows.pedir('steam').catch(() => '')),
   pid: process.pid,
   pedir: windows.pedir,
+  abrirRuta,
+  cancelarSpotifyLocal: windows.cancelarSpotifyLocal,
   avisar: (m) => ventana?.webContents.send('aviso', m),
   ahora: () => new Date(),
   esperar: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -146,9 +154,22 @@ const asistente = crearAsistente({
   registrar,
   carpeta: () => carpetaDeTrabajo(),
   lanzar,
-}, cerebro, memoria);
+};
+function crearModo() {
+  if (sinIA) return require('./lib/asistente-local').crearAsistenteLocal(sistema, memoria);
+  // Abrir el chat puede iniciar la lectura del catálogo antes de cambiar a Sin IA.
+  // Al terminar esa lectura solo se inicia Claude si sigue elegido.
+  return crearAsistente(sistema, { ...cerebro, calentar: apps => !sinIA && cerebro.calentar(apps) }, memoria);
+}
+let asistente = crearModo();
+function prepararModo() {
+  const elegido = asistente;
+  elegido.precargar().then(() => {
+    if (asistente === elegido) return elegido.calentar();
+  });
+}
 // Descartar selecciones antiguas que ya no figuran entre los modelos de Claude.
-if (memoria.ajuste('modelo') !== cerebro.modelo()) memoria.ajustar('modelo', cerebro.modelo());
+if (!sinIA && memoria.ajuste('modelo') !== cerebro.modelo()) memoria.ajustar('modelo', cerebro.modelo());
 
 async function abrirRuta(ruta) {
   const error = await shell.openPath(ruta);
@@ -248,7 +269,7 @@ function icono() {
 let salidaPendiente = null;
 function salirLuego() {
   if (salidaPendiente) return;
-  salidaPendiente = setTimeout(() => app.quit(), memoria.ajuste('sonidos') === false ? 900 : 2100);
+  salidaPendiente = setTimeout(() => app.quit(), avatar.sonidos === false || memoria.ajuste('sonidos') === false ? 900 : 2100);
 }
 
 function crearBandeja() {
@@ -303,7 +324,7 @@ function leerConversacion(id) {
 {
   const vieja = path.join(app.getPath('userData'), 'conversacion.json');
   const id = memoria.ajuste('sesion');
-  if (idValido(id) && fs.existsSync(vieja)) {
+  if (!sinIA && idValido(id) && fs.existsSync(vieja)) {
     try {
       const mensajes = JSON.parse(fs.readFileSync(vieja, 'utf8'));
       fs.mkdirSync(CONVERSACIONES, { recursive: true });
@@ -319,7 +340,7 @@ function ponerConversacion(mensajes) {
   punto.fin = conversacion.findLast((x) => x.fin)?.fin || null;
   punto.corte = null;
 }
-ponerConversacion(leerConversacion(sesionDe(carpetaDeTrabajo()))?.mensajes);
+if (!sinIA) ponerConversacion(leerConversacion(sesionDe(carpetaDeTrabajo()))?.mensajes);
 function guardarConversacion() {
   const id = sesionDe(carpetaDeTrabajo());
   if (!idValido(id) || !conversacion.length) return;
@@ -344,7 +365,7 @@ function preparar(r) {
 }
 function notificar(r) {
   if (ventana?.isFocused() || !Notification.isSupported()) return;
-  new Notification({ title: avatar.nombre, body: (r.habla || r.texto || '').replace(/[*#`]/g, '').slice(0, 160) }).show();
+  new Notification({ title: avatar.nombre, silent: avatar.sonidos === false, body: (r.habla || r.texto || '').replace(/[*#`]/g, '').slice(0, 160) }).show();
 }
 function cambiarCarpeta(carpeta) {
   memoria.ajustar('carpeta', carpeta);
@@ -354,12 +375,14 @@ function cambiarCarpeta(carpeta) {
   return { carpeta, mensajes: verConversacion() };
 }
 ipcMain.handle('conversaciones', () => {
+  if (sinIA) return [];
   const actual = sesionDe(carpetaDeTrabajo());
   if (!fs.existsSync(CONVERSACIONES)) return [];
   return fs.readdirSync(CONVERSACIONES).filter((n) => n.endsWith('.json')).map((n) => leerConversacion(n.slice(0, -5))).filter((c) => c && c.id !== actual)
     .sort((a, b) => b.fecha - a.fecha).slice(0, 40).map(({ id, titulo, fecha, carpeta }) => ({ id, titulo, fecha, carpeta }));
 });
 ipcMain.handle('abrir-conversacion', (_e, id) => {
+  if (sinIA) return null;
   const c = leerConversacion(id);
   if (!c || !fs.existsSync(c.carpeta)) return null;
   memoria.ajustar('sesiones', { ...sesiones(), [c.carpeta]: c.id });
@@ -369,6 +392,7 @@ ipcMain.handle('abrir-conversacion', (_e, id) => {
 // Volver atrás: la conversación queda como antes de ese mensaje, que vuelve al cuadro para
 // corregirlo. La versión anterior sigue guardada y se puede retomar con /resume.
 ipcMain.handle('volver', async (_e, id, archivos) => {
+  if (sinIA) return null;
   const i = conversacion.findIndex((x) => x.marca?.id === id);
   if (i < 0) return null;
   const { marca, texto } = conversacion[i];
@@ -381,13 +405,14 @@ ipcMain.handle('volver', async (_e, id, archivos) => {
   }
 });
 ipcMain.handle('memoria-proyecto', () => {
+  if (sinIA) return null;
   const ruta = path.join(carpetaDeTrabajo(), 'CLAUDE.md');
   if (!fs.existsSync(ruta)) fs.writeFileSync(ruta, asistente.texto('claudeMd'));
   spawn('notepad.exe', [ruta], { detached: true, stdio: 'ignore' }).unref();
   return ruta;
 });
 ipcMain.handle('exportar', () => {
-  if (!conversacion.length) return null;
+  if (sinIA || !conversacion.length) return null;
   const ruta = path.join(carpetaDeTrabajo(), `Conversación ${new Date().toLocaleString('sv').replace(/:/g, '.')}.md`);
   const quien = (x) => (x.quien === 'yo' ? asistente.texto('tu') : (PERSONAJES.find((p) => p.id === x.personaje) || PERSONAJES[0]).nombre);
   fs.writeFileSync(ruta, conversacion.map((x) => `## ${quien(x)}\n\n${[x.texto, ...(x.pasos || []).map((p) => `- ${p}`), ...(x.archivos || []).map((a) => `- ${a.ruta}`)].filter(Boolean).join('\n')}`).join('\n\n'));
@@ -419,6 +444,7 @@ ipcMain.on('esforzar', (_e, nivel) => { if (cerebro.esforzar(nivel)) { memoria.a
 ipcMain.on('parar-tarea', (_e, id) => cerebro.pararTarea(String(id)));
 // Para el menú de «@»: archivos de la carpeta de trabajo, los más cercanos primero.
 ipcMain.handle('buscar-archivos', async (_e, texto) => {
+  if (sinIA) return [];
   const raiz = carpetaDeTrabajo();
   const b = String(texto).toLowerCase().replace(/\\/g, '/');
   const salida = [];
@@ -446,6 +472,7 @@ function medir() {
   ALTO = Math.min(cerebro.esAgente() ? 860 : 700, a.height);
 }
 ipcMain.handle('agente', (_e, si) => {
+  if (sinIA) return { agente: false, conversacion: [] };
   const [x, y] = ventana.getPosition();
   const centro = lado === 'izquierda' ? x + ANCHO - CENTRO : x + CENTRO;
   const abajo = y + ALTO;
@@ -457,15 +484,18 @@ ipcMain.handle('agente', (_e, si) => {
   return { agente: cerebro.esAgente(), modelo: cerebro.modelo(), conversacion: verConversacion() };
 });
 ipcMain.handle('elegir-carpeta', async () => {
+  if (sinIA) return null;
   const r = await dialog.showOpenDialog(ventana, { properties: ['openDirectory', 'createDirectory'], defaultPath: carpetaDeTrabajo() });
   if (r.canceled) return null;
   return cambiarCarpeta(r.filePaths[0]);
 });
 ipcMain.handle('elegir-archivos', async () => {
+  if (sinIA) return [];
   const r = await dialog.showOpenDialog(ventana, { properties: ['openFile', 'multiSelections'], defaultPath: carpetaDeTrabajo() });
   return r.canceled ? [] : r.filePaths;
 });
 ipcMain.handle('guardar-imagen', (_e, bytes) => {
+  if (sinIA) return null;
   const imagen = nativeImage.createFromBuffer(Buffer.from(bytes));
   if (imagen.isEmpty()) return null;
   const ruta = path.join(app.getPath('userData'), 'adjuntos', `imagen-${Date.now()}.png`);
@@ -475,6 +505,7 @@ ipcMain.handle('guardar-imagen', (_e, bytes) => {
 });
 
 ipcMain.handle('nueva', async () => {
+  if (sinIA) return { nueva: true, pasos: [] };
   const r = await asistente.nueva();
   // La conversación anterior se puede recuperar con /resume.
   ponerSesion(carpetaDeTrabajo(), null);
@@ -483,7 +514,19 @@ ipcMain.handle('nueva', async () => {
 });
 
 ipcMain.handle('orden', async (_e, texto, archivos, porVoz) => {
-  if (salidaPendiente) return { interrumpido: true, texto: '', habla: '', pasos: [] };
+  if (salidaPendiente || cambiandoModo) return { interrumpido: true, texto: '', habla: '', pasos: [] };
+  ordenesActivas++;
+  try {
+    if (!sinIA) return await ordenClaude(texto, archivos, porVoz);
+    const r = await asistente.responder(String(texto).slice(0, 2000), porVoz === true);
+    if (r.salir) salirLuego();
+    else if (r.ocultar) ventana?.hide();
+    return r;
+  } finally {
+    ordenesActivas--;
+  }
+});
+async function ordenClaude(texto, archivos, porVoz) {
   const adjuntos = (Array.isArray(archivos) ? archivos : []).filter((a) => typeof a === 'string' && fs.existsSync(a)).slice(0, 20);
   const dicho = String(texto).slice(0, 40000);
   const inicio = Date.now();
@@ -498,8 +541,41 @@ ipcMain.handle('orden', async (_e, texto, archivos, porVoz) => {
   if (r.salir) salirLuego();
   else if (r.ocultar) ventana?.hide();
   return r;
+}
+// No se cambia de modo a mitad de una orden, una descarga o una tarea de fondo.
+ipcMain.handle('sin-ia', (_e, local) => {
+  if (typeof local !== 'boolean' || cambiandoModo || tareasActivas || ordenesActivas || asistente.ocupado() || asistente.esperaConfirmacion() || interaccion || bajada || salidaPendiente) return false;
+  if (sinIA === local) return true;
+  const [x, y] = ventana.getPosition();
+  const centro = lado === 'izquierda' ? x + ANCHO - CENTRO : x + CENTRO;
+  const abajo = y + ALTO;
+  if (sinIA) asistente.parar();
+  sinIA = local;
+  cerebro.ponerAgente(!sinIA && memoria.ajuste('agente') === true);
+  memoria.ajustar('sinIA', sinIA);
+  asistente = crearModo();
+  if (!sinIA) ponerConversacion(leerConversacion(sesionDe(carpetaDeTrabajo()))?.mensajes);
+  medir();
+  ventana.setBounds(colocar(centro, abajo));
+  prepararModo();
+  cambiandoModo = true;
+  // La navegación desde la página está bloqueada. Solo la propia aplicación puede recargarla.
+  setImmediate(() => ventana?.webContents.reload());
+  return true;
 });
 // Preferencias que se cambian desde la ventana.
+ipcMain.handle('apps-propias', async (_e, accion, nombre) => {
+  if (!sinIA || cambiandoModo || asistente.ocupado() || asistente.esperaConfirmacion()) return null;
+  if (accion === 'quitar') return asistente.quitar(nombre);
+  if (accion !== 'agregar' || typeof nombre !== 'string') return null;
+  const actual = asistente;
+  const r = await dialog.showOpenDialog(ventana, { properties: ['openFile'], filters: [{ name: 'Windows', extensions: ['exe'] }] });
+  if (asistente !== actual || actual.ocupado() || actual.esperaConfirmacion()) return null;
+  if (r.canceled) return false;
+  const ruta = r.filePaths[0];
+  if (!ruta || !fs.statSync(ruta, { throwIfNoEntry: false })?.isFile()) return null;
+  return actual.agregar(ruta, nombre);
+});
 const arranque = () => ({ path: process.execPath, args: app.isPackaged ? [] : [`"${__dirname}"`] });
 ipcMain.on('preferencia', (_e, que, valor) => {
   if (que === 'tema') memoria.ajustar('tema', valor === 'oscuro' ? 'oscuro' : 'claro');
@@ -541,19 +617,28 @@ ipcMain.handle('descargar-voz', async () => {
 });
 ipcMain.on('cancelar-voz', () => bajada?.abort());
 ipcMain.on('chat-abierto', () => asistente.calentar());
-ipcMain.on('decidir', (_e, que) => asistente.decidir(que));
+ipcMain.on('decidir', (_e, que) => { if (!sinIA) asistente.decidir(que); });
 ipcMain.on('parar', () => asistente.parar());
-ipcMain.handle('inicio', () => ({
-  ...datosPersonaje(), personajes: PERSONAJES.map(({ id, nombre, llamada }) => ({ id, nombre, llamar: llamada?.[0] || nombre })), hayClaude: hayClaude(), megas: MEGAS, bienvenida: memoria.ajuste('bienvenida') !== true || !hayClaude(),
-  idioma: asistente.idioma(), lado, rutinas: memoria.rutinas().map((r) => r.nombre), tema: memoria.ajuste('tema') || 'claro',
-  sonidos: memoria.ajuste('sonidos') !== false,
-  manosLibres: memoria.ajuste('manosLibres') === true, permisoTotal: memoria.ajuste('permisoTotal') === true, arranque: app.getLoginItemSettings(arranque()).openAtLogin,
-  abrir: !process.argv.includes('--discreto'), modelos: cerebro.lista(), modelo: cerebro.modelo(), oido: estadoOido,
-  atajoParar, agente: cerebro.esAgente(), conversacion: verConversacion(), carpeta: carpetaDeTrabajo(), planeando: cerebro.planeando(), esfuerzo: cerebro.esfuerzo(), uso: ultimo.uso,
-}));
-ipcMain.handle('claude', (_e, que) => (que === 'estado' ? estadoClaude() : prepararClaude(que === 'instalar' ? 'instalar' : 'entrar')));
+ipcMain.on('salir', () => app.quit());
+ipcMain.handle('inicio', () => {
+  const cambioDeModo = cambiandoModo;
+  cambiandoModo = false;
+  const disponible = !sinIA && hayClaude();
+  return {
+    cambioDeModo, sinIA, hayClaude: disponible, megas: MEGAS, bienvenida: memoria.ajuste('bienvenida') !== true || (!sinIA && !disponible),
+    appsPropias: sinIA ? asistente.propias() : [],
+    ...datosPersonaje(), personajes: PERSONAJES.map(({ id, nombre, llamada, sonidos }) => ({ id, nombre, llamar: llamada?.[0] || nombre, sonidos })),
+    idioma: asistente.idioma(), lado, rutinas: sinIA ? [] : memoria.rutinas().map((r) => r.nombre), tema: memoria.ajuste('tema') || 'claro',
+    sonidos: memoria.ajuste('sonidos') !== false,
+    manosLibres: memoria.ajuste('manosLibres') === true, permisoTotal: memoria.ajuste('permisoTotal') === true, arranque: app.getLoginItemSettings(arranque()).openAtLogin,
+    abrir: !process.argv.includes('--discreto'), modelos: cerebro.lista(), modelo: cerebro.modelo(), oido: estadoOido,
+    atajoParar, agente: cerebro.esAgente(), conversacion: sinIA ? [] : verConversacion(), carpeta: sinIA ? '' : carpetaDeTrabajo(), planeando: cerebro.planeando(), esfuerzo: cerebro.esfuerzo(), uso: sinIA ? null : ultimo.uso,
+  };
+});
+ipcMain.handle('claude', (_e, que) => !sinIA && (que === 'estado' ? estadoClaude() : prepararClaude(que === 'instalar' ? 'instalar' : 'entrar')));
 ipcMain.handle('personaje', (_e, id) => cambiarPersonaje(String(id)));
 ipcMain.handle('modelo', (_e, id) => {
+  if (sinIA) return null;
   cerebro.cambiar(String(id));
   memoria.ajustar('modelo', cerebro.modelo());
   asistente.calentar();
@@ -566,6 +651,7 @@ ipcMain.handle('idioma', (_e, id) => {
 });
 // Controles de las tarjetas de resultados.
 ipcMain.on('ajustar', (_e, que, valor) => {
+  if (sinIA) return;
   const hacer = {
     volumen: () => windows.pedir('volumen', { valor: Math.max(0, Math.min(100, Math.round(Number(valor) || 0))), silencio: false }),
     medio: () => ['pausar', 'reproducir', 'siguiente', 'anterior'].includes(valor) && windows.pedir('medio', { medio: valor }),
@@ -585,7 +671,8 @@ ipcMain.on('oido-reiniciar', () => {
 // le responden a una pregunta. Devuelve la orden sin el nombre, o null si no es para él.
 ipcMain.handle('para-mi', async (_e, texto, despierto) => {
   const dicho = String(texto).slice(0, 2000);
-  const llamado = trasLlamada(dicho, avatar.llamada || [avatar.nombre], avatar.llamadaExacta);
+  const llamado = sinIA ? require('./lib/ordenes-local').llamadaLocal(dicho, avatar)
+    : trasLlamada(dicho, avatar.llamada || [avatar.nombre], avatar.llamadaExacta);
   if (llamado !== null && ventana && !ventana.isVisible()) ventana.showInactive(); // Estaba escondido.
   const orden = llamado ?? (despierto || (asistente.esperaConfirmacion() && respuestaSiNo(dicho) !== null) ? dicho : null);
   return orden === null ? null : { texto: orden, completa: Boolean(orden) && (respuestaSiNo(orden) !== null || await asistente.completa(orden)), falta: Boolean(orden) && asistente.falta(orden) };
@@ -623,7 +710,7 @@ if (!app.requestSingleInstanceLock()) {
       for (const a of memoria.vencidos(new Date())) {
         ventana?.showInactive();
         ventana?.webContents.send('aviso', { tipo: 'recordatorio', texto: a.texto });
-        if (Notification.isSupported()) new Notification({ title: avatar.nombre, body: a.texto || asistente.texto('tiempoCumplido') }).show();
+        if (Notification.isSupported()) new Notification({ title: avatar.nombre, silent: avatar.sonidos === false, body: a.texto || asistente.texto('tiempoCumplido') }).show();
       }
     }, 1000);
     let ausente = false;
@@ -632,10 +719,11 @@ if (!app.requestSingleInstanceLock()) {
       if (ahora !== ausente) ventana?.webContents.send('aviso', { tipo: 'ausente', valor: ausente = ahora });
     }, 2000);
     windows.pedir('acceso', { programa: process.execPath, carpeta: app.isPackaged ? '' : __dirname }).catch(() => {}); // Ctrl+Alt+N lo abre aunque esté cerrado.
-    asistente.precargar().then(asistente.calentar); // Con Claude solo abre el programa: no gasta nada.
+    prepararModo();
   });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
+    if (sinIA) asistente.parar();
     bajada?.abort();
     globalShortcut.unregisterAll();
     windows.terminar();

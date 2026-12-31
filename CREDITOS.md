@@ -2,10 +2,11 @@
 
 **Neco Arc Asistente Virtual** es un proyecto personal de AruHonshou, gratuito y sin fines comerciales. No es oficial ni está afiliado a TYPE-MOON.
 
-## Personaje
+## Personajes
 - **Neco-Arc** es un personaje de TYPE-MOON, de la saga *Melty Blood*. Sus derechos pertenecen a sus titulares.
 - **Modelo 3D (`assets/modelo.glb`)**: creado íntegramente por AruHonshou.
 - **Modelo 3D de Chaos (`assets/chaos.glb`)**. AruHonshou adaptó [*Neco Arc Remake*, de JustNerro](https://sketchfab.com/3d-models/neco-arc-remake-af1a2af1ea3647589a94a091cdc8ae61), para representar a Neco Arc Chaos en el asistente. Tanto el modelo de partida como esta adaptación se comparten bajo [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es). Para compartir la adaptación, acredita a los autores, indica los cambios, enlaza la licencia, limita el uso a fines no comerciales y mantén la misma licencia.
+- **Bubbles, Destiny y Evolution**. Modelos 3D y adaptación de Aru Honshou para este proyecto personal.
 - Los retratos de la interfaz son capturas de esos modelos, hechas por el propio programa.
 
 ## Sonidos
